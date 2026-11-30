@@ -130,3 +130,9 @@ All Python notebooks import from `src/mcnb/` to keep credential handling and uti
 ---
 
 *Bachelor thesis project -- Faculty of Informatics, Masaryk University*
+
+---
+
+## License
+
+The code in this repository is released under the MIT License; see [LICENSE](LICENSE).
