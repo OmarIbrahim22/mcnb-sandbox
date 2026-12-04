@@ -18,6 +18,7 @@ See them run: [omaribrahim22.github.io/metacentrum-notebooks-site](https://omari
 | 05 | [GPU + Local AI Model](notebooks/05_gpu_container_ai_model.ipynb) | Session GPU, PyTorch, [Ollama](https://ollama.com) | None (Ollama install, optional config) |
 | 06 | [R Kernel Demo](notebooks/06_r_kernel_demo.ipynb) | R language kernel | None (R kernel required) |
 | 07 | [MATLAB Kernel Demo](notebooks/07_matlab_kernel_demo.ipynb) | MATLAB kernel | None (MATLAB kernel required) |
+| 08 | [Jupyter AI Assistant](notebooks/08_jupyter_ai_assistant.ipynb) | [Jupyter AI](https://jupyter-ai.readthedocs.io/en/v3/) with [e-INFRA AI](https://docs.cerit.io/en/docs/ai-as-a-service/ai-api) | AI API token (same as 04) |
 
 ---
 
@@ -29,7 +30,7 @@ Each notebook is self-contained, so you only need the one for your service.
 2. Put your own credentials for that service into `.env` -- the variables are listed in `env.example` and at the top of the notebook.
 3. Run the notebook top to bottom.
 
-Notebooks are committed without outputs on purpose. Notebooks 01 and 02 create one test object / one draft record and delete it again in their Cleanup section (01 also creates and deletes a temporary bucket when `S3_BUCKET` is not set); 03 and 04 only read; 05 downloads a small language model (about 1 GB, kept in `~/.ollama`) when Ollama is installed and stops its local model server in Cleanup. Notebooks 06 and 07 need an R or MATLAB kernel and no credentials.
+Notebooks are committed without outputs on purpose. Notebooks 01 and 02 create one test object / one draft record and delete it again in their Cleanup section (01 also creates and deletes a temporary bucket when `S3_BUCKET` is not set); 03 and 04 only read; 05 downloads a small language model (about 1 GB, kept in `~/.ollama`) when Ollama is installed and stops its local model server in Cleanup. Notebooks 06 and 07 need an R or MATLAB kernel and no credentials. 08 only reads; one of its cells fails on purpose to show error explanation.
 
 ---
 
@@ -48,12 +49,12 @@ Notebooks are committed without outputs on purpose. Notebooks 01 and 02 create o
 ```bash
 git clone https://github.com/OmarIbrahim22/metacentrum-notebooks.git
 cd metacentrum-notebooks
-python -m venv .venv && source .venv/bin/activate   # recommended
+python3.11 -m venv .venv && source .venv/bin/activate   # Python 3.11 or newer
 pip install -e ".[all]" jupyterlab
 jupyter lab
 ```
 
-`jupyterlab` is installed separately because JupyterHub platforms already provide it. Then start with `00_environment_check.ipynb`. `.[all]` installs every notebook's dependencies in one go; use one of the narrower extras below if you only need a subset.
+`jupyterlab` is installed separately because JupyterHub platforms already provide it. If `python3.11` is not installed, `uv venv --python 3.11 .venv` downloads it. Then start with `00_environment_check.ipynb`. `.[all]` installs every notebook's dependencies in one go; use one of the narrower extras below if you only need a subset.
 
 | Extra | Installs | Needed by |
 |-------|----------|-----------|
@@ -61,7 +62,8 @@ jupyter lab
 | `.[invenio]` | `requests` | 02 - Invenio Repository |
 | `.[openstack]` | `openstacksdk` | 03 - OpenStack API |
 | `.[openwebui]` | `openai` | 04 - Open WebUI Chat API, 05 - local model chat |
-| `.[all]` | all of the above | everything |
+| `.[all]` | all of the above | everything except 08 |
+| `.[jupyterai]` | `jupyter-ai[magics,jupyternaut]` | 08 - Jupyter AI Assistant (not part of `.[all]`; the chat panel appears after a JupyterLab restart) |
 
 Notebook 00 needs no extras beyond the base `pip install -e .`. Notebook 05 runs with the base install too; it uses `openai` (`.[openwebui]`), PyTorch (`pip install torch`) and Ollama when they are present and skips those steps otherwise.
 
@@ -95,6 +97,8 @@ The file `env.example` lists all variables with links to documentation for obtai
 
 **05 -- GPU + Local AI Model**: Check the session's GPU, compare a PyTorch matrix multiplication on CPU and GPU, start an Ollama server and run a small language model on the GPU, chat with it through the same OpenAI client as notebook 04. Optional: test whether containers start from the session, with a PBS job script for running Apptainer with `--nv` on a GPU node.
 
+**08 -- Jupyter AI Assistant**: Jupyter AI (version 3) connected to e-INFRA AI -- `%%ai` commands for questions, data from the session, generated code as a new cell, formulas, HTML and JSON answers, follow-up questions, references to earlier cells (`In`, `Out`), explaining and fixing an error (`%ai fix`); optionally a local Ollama model; setup of the chat panel with the Jupyternaut assistant.
+
 **06 -- R Kernel Demo**: Basic R usage in Jupyter -- vectors and data frames, base R graphics, correlation and linear regression, the built-in `iris` dataset, checking for installed packages.
 
 **07 -- MATLAB Kernel Demo**: MATLAB in Jupyter -- arrays and matrices, plotting, solving a linear system, basic statistics, numerical integration, symbolic math (if the toolbox is available).
@@ -121,7 +125,7 @@ All Python notebooks import from `src/mcnb/` to keep credential handling and uti
 
 ## Requirements
 
-- Python 3.9+ (3.10+ recommended; boto3 no longer supports 3.9)
+- Python 3.11+ (the Jupyter kernel must run Python 3.11 or newer; check with `python3 -V` in a terminal)
 - Jupyter environment (JupyterLab, JupyterHub, or local)
 - Service-specific credentials (see table above)
 - For notebook 06: R kernel ([IRkernel](https://irkernel.github.io/))

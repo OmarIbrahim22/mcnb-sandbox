@@ -119,9 +119,12 @@ if _importlib_util.find_spec("mcnb") is None:
             break
     if _importlib_util.find_spec("mcnb") is None:
         raise ImportError(
-            "Cannot find mcnb. Either:\n"
-            "  1. Run this notebook from within the cloned repository\n"
-            "  2. Or install it explicitly: pip install -e /path/to/this/repo"
+            "Cannot find mcnb, the helper package of this repository.\n"
+            "This notebook does not work as a single downloaded file: it needs the whole repository.\n"
+            "Download the repository and open the notebook from its notebooks/ folder:\n"
+            "  git clone https://github.com/OmarIbrahim22/metacentrum-notebooks.git\n"
+            "  (or on GitHub: Code -> Download ZIP)\n"
+            "Setup instructions: https://github.com/OmarIbrahim22/metacentrum-notebooks#how-to-use"
         )
     print("✓ mcnb found via sys.path (no install needed)")
 else:
@@ -656,7 +659,7 @@ print("\nNote: the model and any container images stay cached for later runs.")
 #
 # **PyTorch: `CUDA available: False` although a GPU is present**
 # - A CPU-only build is installed; `pip install torch` from PyPI includes CUDA on Linux
-# - The kernel runs Python 3.9 on OnDemand, so pip picks the last PyTorch release for 3.9; that still works
+# - `pip install torch` installs a build for CUDA 13, which needs a recent NVIDIA driver and does not support older GPUs (Volta V100 and older). Check the driver with `nvidia-smi`; for an older driver or GPU install a CUDA 12 build instead: `pip install torch --index-url https://download.pytorch.org/whl/cu126`
 
 # %% [markdown]
 # ### Local LLM Issues

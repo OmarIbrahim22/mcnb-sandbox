@@ -38,7 +38,7 @@
 #
 # ### Access Requirements
 #
-# - Python 3.8+
+# - Python 3.11+
 # - Jupyter environment (local, ondemand.metacentrum.cz, or jupyter.e-infra.cz)
 
 # %% [markdown]
@@ -80,9 +80,12 @@ if _importlib_util.find_spec("mcnb") is None:
             break
     if _importlib_util.find_spec("mcnb") is None:
         raise ImportError(
-            "Cannot find mcnb. Either:\n"
-            "  1. Run this notebook from within the cloned repository\n"
-            "  2. Or install it explicitly: pip install -e /path/to/this/repo"
+            "Cannot find mcnb, the helper package of this repository.\n"
+            "This notebook does not work as a single downloaded file: it needs the whole repository.\n"
+            "Download the repository and open the notebook from its notebooks/ folder:\n"
+            "  git clone https://github.com/OmarIbrahim22/metacentrum-notebooks.git\n"
+            "  (or on GitHub: Code -> Download ZIP)\n"
+            "Setup instructions: https://github.com/OmarIbrahim22/metacentrum-notebooks#how-to-use"
         )
     print("✓ mcnb found via sys.path (no install needed)")
 else:
@@ -290,13 +293,13 @@ print_section("Environment Summary")
 # Build checklist
 try:
     ver_tuple = platform.python_version_tuple()
-    py38_ok = ver_tuple[0] == '3' and int(ver_tuple[1]) >= 8
+    py_ok = ver_tuple[0] == '3' and int(ver_tuple[1]) >= 11
 except (IndexError, ValueError) as e:
     print(f"⚠️  Could not parse Python version tuple: {e}")
-    py38_ok = False
+    py_ok = False
 
 checks = [
-    ("Python 3.8+", py38_ok),
+    ("Python 3.11+", py_ok),
     ("Jupyter available", env_info.get('is_jupyter', False)),
     ("GPU available", gpu_info.get('available', False)),
     ("mcnb package accessible", True),  # If we got here, it's accessible

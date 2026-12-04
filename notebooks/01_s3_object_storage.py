@@ -108,9 +108,12 @@ if _importlib_util.find_spec("mcnb") is None:
             break
     if _importlib_util.find_spec("mcnb") is None:
         raise ImportError(
-            "Cannot find mcnb. Either:\n"
-            "  1. Run this notebook from within the cloned repository\n"
-            "  2. Or install it explicitly: pip install -e /path/to/this/repo"
+            "Cannot find mcnb, the helper package of this repository.\n"
+            "This notebook does not work as a single downloaded file: it needs the whole repository.\n"
+            "Download the repository and open the notebook from its notebooks/ folder:\n"
+            "  git clone https://github.com/OmarIbrahim22/metacentrum-notebooks.git\n"
+            "  (or on GitHub: Code -> Download ZIP)\n"
+            "Setup instructions: https://github.com/OmarIbrahim22/metacentrum-notebooks#how-to-use"
         )
     print("✓ mcnb found via sys.path (no install needed)")
 else:
@@ -188,20 +191,9 @@ except RuntimeError as e:
 
 # %% [markdown]
 # ### Create S3 Client
-#
-# **Note (Python 3.9):** on platforms whose kernel runs Python 3.9 (such as
-# MetaCentrum OnDemand), boto3 warns that it no longer supports that version.
-# The client still works, so the cell below hides this one warning. Newer boto3
-# releases will not install on Python 3.9; use a Python 3.10+ kernel for them.
 
 # %%
 print_section("Creating S3 Client")
-
-import warnings
-from boto3.exceptions import PythonDeprecationWarning
-
-# Known and harmless on Python 3.9; see the note above.
-warnings.filterwarnings("ignore", category=PythonDeprecationWarning)
 
 s3_client = boto3.client(
     "s3",
