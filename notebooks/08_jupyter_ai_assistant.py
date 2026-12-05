@@ -82,6 +82,8 @@
 # ## Setup
 #
 # Finds the `mcnb` helper package of this repository (without installing it), checks that the `%%ai` commands are installed, and imports the helpers. It only *checks* dependencies: if something is missing, it prints the exact command to run yourself in a terminal.
+#
+# It also hides one known, harmless warning. The e-INFRA CZ server sends an extra `metadata` field in its answers that LiteLLM (the library Jupyter AI uses for model requests) does not expect. Pydantic then prints a red `UserWarning: Pydantic serializer warnings` under every `%%ai` answer, although the answer itself is complete. Only that message is hidden; all other warnings still show.
 
 # %%
 import importlib.util as _importlib_util
@@ -120,6 +122,12 @@ require_deps(
     extra="jupyterai",
 )
 print("✓ Dependencies available")
+
+import warnings as _warnings
+
+# The e-INFRA CZ server adds a `metadata` field that LiteLLM does not expect. Pydantic warns
+# about it, but the answer arrives intact, so this notebook hides that one warning.
+_warnings.filterwarnings("ignore", message="Pydantic serializer warnings", category=UserWarning)
 
 from IPython import get_ipython as _get_ipython
 
