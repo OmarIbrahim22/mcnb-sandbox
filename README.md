@@ -30,18 +30,39 @@ Each notebook is self-contained, so you only need the one for your service.
 2. Put your own credentials for that service into `.env` -- the variables are listed in `env.example` and at the top of the notebook.
 3. Run the notebook top to bottom.
 
-Notebooks are committed without outputs on purpose. Notebooks 01 and 02 create one test object / one draft record and delete it again in their Cleanup section (01 also creates and deletes a temporary bucket when `S3_BUCKET` is not set); 03 and 04 only read; 05 downloads a small language model (about 1 GB, kept in `~/.ollama`) when Ollama is installed and stops its local model server in Cleanup. Notebooks 06 and 07 need an R or MATLAB kernel and no credentials. 08 only reads; one of its cells fails on purpose to show error explanation.
+Notebooks are committed without outputs on purpose. Notebooks 01 and 02 create a few test objects / one draft record and delete them again in their Cleanup section (01 also creates and deletes a temporary bucket when `S3_BUCKET` is not set); 03 and 04 only read; 05 downloads a small language model (about 1 GB; on MetaCentrum into `$SCRATCHDIR`, otherwise kept in `~/.ollama`) when Ollama is installed and stops its local model server in Cleanup. Notebooks 06 and 07 need an R or MATLAB kernel and no credentials. 08 only reads; one of its cells fails on purpose to show error explanation.
 
 ---
 
 ## How to Use
 
-### On MetaCentrum / e-INFRA JupyterHub
+### On MetaCentrum OnDemand
+
+OnDemand's Python is the operating system's own copy: plain `pip install` is refused there. The packages therefore go into a separate Python environment in the session's scratch directory (`$SCRATCHDIR`: fast local disk, nothing large in your home quota), registered as the Jupyter kernel "Python 3.11 (mcnb)".
+
+1. Open a terminal in JupyterLab and clone the repository into your home directory, then copy `env.example` to `env` (no leading dot -- OnDemand blocks dotfiles) and fill in your credentials (see [Credential Setup](#credential-setup)):
+   ```bash
+   git clone https://github.com/OmarIbrahim22/mcnb-sandbox.git
+   cd mcnb-sandbox
+   cp env.example env
+   ```
+2. Set up the environment, from the repository folder:
+   ```bash
+   python3 -m venv --clear --without-pip --system-site-packages $SCRATCHDIR/venv          # 1. create an empty Python environment in scratch
+   $SCRATCHDIR/venv/bin/python -m pip install --upgrade --ignore-installed pip             # 2. give it its own, current pip
+   TMPDIR=$SCRATCHDIR $SCRATCHDIR/venv/bin/python -m pip install --no-cache-dir -e ".[all,jupyterai]"   # 3. install this repository and its libraries
+   $SCRATCHDIR/venv/bin/python -m ipykernel install --user --name mcnb --display-name "Python 3.11 (mcnb)"   # 4. offer it as a Jupyter kernel
+   ```
+   Scratch is deleted when the session ends, so run these four lines again at the start of every session (a few minutes). The repository and your `env` file stay in your home.
+3. Reload the JupyterLab browser tab, open **`00_environment_check.ipynb`** and run all cells -- it verifies your environment. The notebooks open in the "Python 3.11 (mcnb)" kernel; if JupyterLab asks for a kernel, choose that one.
+4. Open any other notebook and run it.
+
+### On e-INFRA CZ JupyterHub
 
 1. Upload or clone this repository into your JupyterHub home directory.
 2. Open a terminal in JupyterLab and run `pip install -e ".[all]"` once (see the table below if you'd rather install only what a specific notebook needs).
-3. Copy `env.example` to `env` (no leading dot -- OnDemand blocks dotfiles) and fill in your credentials (see [Credential Setup](#credential-setup)).
-4. Open **`00_environment_check.ipynb`** and run all cells -- it verifies your environment.
+3. Copy `env.example` to `env` and fill in your credentials (see [Credential Setup](#credential-setup)).
+4. Open **`00_environment_check.ipynb`** and run all cells -- it verifies your environment. When JupyterLab asks for a kernel (the notebooks name the OnDemand kernel "Python 3.11 (mcnb)"), choose the default Python 3 kernel.
 5. Open any other notebook and run it. Each notebook's first cell only *checks* that its dependencies are importable; it never installs anything on your behalf. If something is missing, it prints the exact `pip install -e ".[...]"` command to run.
 
 ### Locally
@@ -85,9 +106,9 @@ The file `env.example` lists all variables with links to documentation for obtai
 
 ## What Each Notebook Demonstrates
 
-**00 -- Environment Check**: Detects runtime (local vs MetaCentrum vs e-INFRA), Python version, GPU availability, disk space. Explains credential setup and contains the optional credential wizard.
+**00 -- Environment Check**: Detects runtime (local vs MetaCentrum vs e-INFRA), Python version, GPU availability, free space in home, `$SCRATCHDIR` and `/tmp`. Explains credential setup and contains the optional credential wizard.
 
-**01 -- S3 Object Storage**: Full CRUD cycle using `boto3` -- list buckets, use your bucket or create a temporary one, upload a uniquely named test object, download and verify, generate a presigned URL, retrieve metadata, clean up (including the temporary bucket).
+**01 -- S3 Object Storage**: Full CRUD cycle using `boto3` -- list buckets, use your bucket or create a temporary one, upload a uniquely named test object, download and verify, generate a presigned URL, retrieve metadata, copy a real file with `upload_file` / `download_file`, read a CSV straight into memory, clean up (including the temporary bucket).
 
 **02 -- Invenio Repository**: Invenio REST API for the National Repository Platform (default: Data Catch-all Repository) -- create a draft record, upload a file (three-step process), retrieve draft details, delete the draft. Nothing is published.
 

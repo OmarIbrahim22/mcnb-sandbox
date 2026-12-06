@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3 (ipykernel)
+#     display_name: Python 3.11 (mcnb)
 #     language: python
-#     name: python3
+#     name: mcnb
 # ---
 
 # %% [markdown]
@@ -48,7 +48,7 @@
 # pip install -e .
 # ```
 #
-# Run once from the repo root, from a terminal (not from inside a notebook cell).
+# Run once from the repo root, from a terminal (not from inside a notebook cell). On MetaCentrum OnDemand, plain `pip install` does not work: use the one-time setup from the README (How to Use, On MetaCentrum OnDemand) and the kernel "Python 3.11 (mcnb)".
 
 # %% [markdown]
 # ## Setup
@@ -221,6 +221,11 @@ except Exception as e:
 
 # %% [markdown]
 # ### 4. Filesystem Check
+#
+# On MetaCentrum the home directory has a quota, so large files belong in the
+# session's scratch directory (`$SCRATCHDIR`) or in `/tmp`. Every OnDemand
+# session gets its own scratch directory, which is deleted when the session ends.
+# The size shown is what you asked for when you started the session.
 
 # %%
 import shutil
@@ -240,6 +245,21 @@ try:
     print(f"  Free:  {free_gb:.2f} GB")
 except (PermissionError, OSError) as e:
     print(fmt_error(e, label="disk usage"))
+print()
+
+# Scratch and /tmp: where large temporary files should go on MetaCentrum
+scratch = os.environ.get("SCRATCHDIR")
+if scratch:
+    print(f"SCRATCHDIR: {scratch}")
+    scratch_volume = int(os.environ.get("SCRATCH_VOLUME", 0))  # bytes requested for this job
+    if scratch_volume:
+        print(f"  Size requested for this session: {scratch_volume / 1024**3:.0f} GB")
+else:
+    print("SCRATCHDIR: not set (only MetaCentrum OnDemand sessions have one)")
+try:
+    print(f"/tmp free: {shutil.disk_usage('/tmp').free / 1024**3:.1f} GB")
+except OSError as e:
+    print(fmt_error(e, label="/tmp"))
 print()
 
 # Check if common paths exist

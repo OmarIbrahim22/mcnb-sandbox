@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3 (ipykernel)
+#     display_name: Python 3.11 (mcnb)
 #     language: python
-#     name: python3
+#     name: mcnb
 # ---
 
 # %% [markdown]
@@ -75,7 +75,7 @@
 # pip install -e ".[invenio]"
 # ```
 #
-# Run once from the repo root, from a terminal (not from inside a notebook cell).
+# Run once from the repo root, from a terminal (not from inside a notebook cell). On MetaCentrum OnDemand, plain `pip install` does not work: use the one-time setup from the README (How to Use, On MetaCentrum OnDemand) and the kernel "Python 3.11 (mcnb)".
 
 # %% [markdown]
 # ## Setup

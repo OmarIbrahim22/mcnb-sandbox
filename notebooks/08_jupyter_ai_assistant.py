@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3 (ipykernel)
+#     display_name: Python 3.11 (mcnb)
 #     language: python
-#     name: python3
+#     name: mcnb
 # ---
 
 # %% [markdown]
@@ -72,16 +72,16 @@
 # pip install -e ".[jupyterai]"
 # ```
 #
-# Run once from the repo root, from a terminal (not from inside a notebook cell). This installs both parts of Jupyter AI: the `%%ai` commands and the chat panel with Jupyternaut. The chat panel is a JupyterLab extension, so it appears only after you restart JupyterLab; the `%%ai` commands work right away.
+# Run once from the repo root, from a terminal (not from inside a notebook cell). This installs both parts of Jupyter AI: the `%%ai` commands and the chat panel with Jupyternaut. The chat panel is a JupyterLab extension, so it appears only after you restart JupyterLab; the `%%ai` commands work right away. On MetaCentrum OnDemand, plain `pip install` does not work: use the one-time setup from the README (How to Use, On MetaCentrum OnDemand) and the kernel "Python 3.11 (mcnb)".
 #
 # On the e-INFRA CZ JupyterHub, the *DataScience* image with the *AI* badge already has Jupyter AI installed.
-#
-# The code that the model writes in section 3 uses `pandas` and `matplotlib`. Both are on the JupyterHub images; elsewhere install them with `pip install pandas matplotlib` before you run that code.
 
 # %% [markdown]
 # ## Setup
 #
-# Finds the `mcnb` helper package of this repository (without installing it), checks that the `%%ai` commands are installed, and imports the helpers. It only *checks* dependencies: if something is missing, it prints the exact command to run yourself in a terminal.
+# Run this cell once. It finds the helper code of this repository, checks that the `%%ai` commands are installed, and reads your e-INFRA CZ key from the `env` file. If something is missing, it tells you what to do.
+#
+# Jupyter AI looks for the key under the name `OPENAI_API_KEY`, so the cell copies your e-INFRA key there. The copy exists only in the memory of this kernel; nothing is written to disk.
 #
 # It also hides one known, harmless warning. The e-INFRA CZ server sends an extra `metadata` field in its answers that LiteLLM (the library Jupyter AI uses for model requests) does not expect. Pydantic then prints a red `UserWarning: Pydantic serializer warnings` under every `%%ai` answer, although the answer itself is complete. Only that message is hidden; all other warnings still show.
 
@@ -140,38 +140,19 @@ from mcnb.env import need, optional, mask
 from mcnb.util import print_section
 print("✓ mcnb imported")
 
+# Your e-INFRA CZ key from the env file. Jupyter AI reads it from OPENAI_API_KEY.
+EINFRA_AI_BASE_URL = optional("EINFRA_AI_BASE_URL", "https://llm.ai.e-infra.cz/v1")
+EINFRA_AI_TOKEN = need("EINFRA_AI_TOKEN")
+EINFRA_AI_MODEL = optional("EINFRA_AI_MODEL", "mini")
+os.environ["OPENAI_API_KEY"] = EINFRA_AI_TOKEN
+print(f"✓ e-INFRA CZ key found ({mask(EINFRA_AI_TOKEN)}), model: {EINFRA_AI_MODEL}")
+
 # %% [markdown]
 # ## Connect to e-INFRA CZ
 #
-# ### Validate Environment Variables
-#
-# Jupyter AI sends its requests through [LiteLLM](https://docs.litellm.ai/), which reads the key of an OpenAI-compatible service from `OPENAI_API_KEY`. The cell below copies your e-INFRA key there. It exists only in the memory of this kernel; nothing is written to disk.
-
-# %%
-print_section("Validating Credentials")
-
-try:
-    EINFRA_AI_BASE_URL = optional("EINFRA_AI_BASE_URL", "https://llm.ai.e-infra.cz/v1")
-    EINFRA_AI_TOKEN = need("EINFRA_AI_TOKEN")
-    EINFRA_AI_MODEL = optional("EINFRA_AI_MODEL", "mini")
-except RuntimeError as e:
-    print(f"✗ Missing environment variable: {e}")
-    print("\nPlease configure your env file with:")
-    print("  EINFRA_AI_BASE_URL=https://llm.ai.e-infra.cz/v1")
-    print("  EINFRA_AI_TOKEN=your_api_token")
-    raise
-
-os.environ["OPENAI_API_KEY"] = EINFRA_AI_TOKEN
-
-print("✓ All required environment variables found")
-print(f"\nBase URL:  {EINFRA_AI_BASE_URL}")
-print(f"API Token: {mask(EINFRA_AI_TOKEN)}")
-print(f"Model:     {EINFRA_AI_MODEL}")
-
-# %% [markdown]
 # ### Load the `%%ai` Commands
 #
-# When it loads, Jupyter AI may print that no `.env` file was found in the current folder. You can ignore that: the key was set in the cell above.
+# When it loads, Jupyter AI may print that no `.env` file was found in the current folder. You can ignore that: the key was set in the Setup cell.
 
 # %%
 # %load_ext jupyter_ai_magic_commands
@@ -240,11 +221,16 @@ Describe the trend in two sentences and suggest one plot that would show it well
 # With `-f code`, the answer is not shown as text: JupyterLab inserts it as a **new code cell** below this one. The new cell is not run. Read it before you run it, as you would read code from any other source. Each time you run this cell, another new cell is added.
 #
 # The new cell appears only in JupyterLab. In other editors (VS Code, classic Notebook) or in automatic runs, you see only the message "AI generated code inserted below".
+#
+# The prompt asks for the Python standard library only. Without that, models tend to reach for packages such as pandas or matplotlib, and the new cell fails with `ModuleNotFoundError` wherever they are not installed. Naming the allowed modules in the prompt is the simplest way to get code that runs in your environment.
 
 # %%
 # %%ai einfra -f code
-Write Python code that creates a pandas DataFrame with 100 rows of synthetic
-daily temperature data and plots it with matplotlib. Return only the code.
+Write Python code that uses only the Python standard library, no third-party
+packages such as numpy, pandas or matplotlib. Generate 30 days of synthetic
+daily temperatures with the random module (seed 42), print the mean, minimum
+and maximum with the statistics module, and draw a text bar chart with one
+line per day. Return only the code.
 
 # %% [markdown]
 # ### 4. Other Answer Formats
@@ -371,11 +357,13 @@ Write a corrected version that handles an empty list. Return only the code.
 # ### 8. Run Code First, Then Ask
 #
 # With `--eval`, the cell is first run as Python code, and what it prints becomes the prompt. This builds a prompt from live values.
+#
+# Do not use curly braces `{}` in an `--eval` cell, so no f-strings. Before the code runs, `%%ai` reads `{name}` as its own placeholder for a variable (section 2) and fills it in, which breaks the f-string with an error such as `'str' object has no attribute ...`. Join the text with `+` instead.
 
 # %%
 # %%ai einfra --eval
 import platform
-print(f"In one sentence, what is Python {platform.python_version()} on {platform.system()} good for in data analysis?")
+print("In one sentence, what is Python " + platform.python_version() + " on " + platform.system() + " good for in data analysis?")
 
 # %% [markdown]
 # ### 9. Optional: A Local Model Instead of e-INFRA CZ
@@ -460,7 +448,7 @@ os.environ.pop("OPENAI_API_KEY", None)
 
 print("✓ Conversation history cleared")
 print("✓ OPENAI_API_KEY removed from this kernel")
-print("\nRun the 'Validate Environment Variables' cell again to continue using %%ai.")
+print("\nRun the Setup cell again to continue using %%ai.")
 
 # %% [markdown]
 # ## Troubleshooting
@@ -479,7 +467,7 @@ print("\nRun the 'Validate Environment Variables' cell again to continue using %
 #
 # **401 Unauthorized / AuthenticationError**
 # - Invalid or expired API token; generate a new one
-# - `OPENAI_API_KEY` not set: run the "Validate Environment Variables" cell again (Cleanup removes it)
+# - `OPENAI_API_KEY` not set: run the Setup cell again (Cleanup removes it)
 #
 # **404 / model not found**
 # - The model name in `EINFRA_AI_MODEL` does not exist; notebook 04 lists the available models

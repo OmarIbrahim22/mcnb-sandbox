@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3 (ipykernel)
+#     display_name: Python 3.11 (mcnb)
 #     language: python
-#     name: python3
+#     name: mcnb
 # ---
 
 # %% [markdown]
@@ -75,7 +75,7 @@
 # pip install -e ".[s3]"
 # ```
 #
-# Run once from the repo root, from a terminal (not from inside a notebook cell).
+# Run once from the repo root, from a terminal (not from inside a notebook cell). On MetaCentrum OnDemand, plain `pip install` does not work: use the one-time setup from the README (How to Use, On MetaCentrum OnDemand) and the kernel "Python 3.11 (mcnb)".
 
 # %% [markdown]
 # ## Setup
@@ -446,10 +446,52 @@ except ClientError as e:
     print(f"  Message: {error_msg}")
 
 # %% [markdown]
+# ### 8. Files on Disk and CSV Data in Memory
+#
+# `upload_file` and `download_file` copy whole files between your disk and the
+# bucket; for large files boto3 splits the transfer into parts on its own. A CSV
+# can also be read straight into memory, without saving it to disk first. The
+# standard `csv` module is used here; with pandas installed,
+# `pd.read_csv(io.BytesIO(body))` gives a DataFrame from the same bytes.
+
+# %%
+import csv
+import io
+import tempfile
+from pathlib import Path
+
+print_section("Files and CSV Data")
+
+_stamp = datetime.now().strftime('%Y%m%dT%H%M%S')
+file_key = f"mcnb-demo/file-{_stamp}.txt"
+csv_key = f"mcnb-demo/data-{_stamp}.csv"
+
+try:
+    # A real file: upload it, download it under another name, compare
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = Path(tmp) / "upload.txt", Path(tmp) / "download.txt"
+        src.write_text("Hello from a file on disk!\n")
+        s3_client.upload_file(str(src), S3_BUCKET, file_key)
+        s3_client.download_file(S3_BUCKET, file_key, str(dst))
+        same = dst.read_text() == src.read_text()
+        print(f"{'✓' if same else '✗'} upload_file / download_file: s3://{S3_BUCKET}/{file_key}"
+              f" ({'content matches' if same else 'content differs'})")
+
+    # A CSV read straight into memory
+    s3_client.put_object(Bucket=S3_BUCKET, Key=csv_key,
+                         Body=b"day,temp_c\n1,21.5\n2,23.0\n3,19.8\n")
+    body = s3_client.get_object(Bucket=S3_BUCKET, Key=csv_key)["Body"].read()
+    rows = list(csv.DictReader(io.StringIO(body.decode("utf-8"))))
+    print(f"✓ CSV read into memory: {len(rows)} rows, first row {rows[0]}")
+except ClientError as e:
+    error_code = safe_get(e.response, "Error", "Code", default="UNKNOWN")
+    print(f"✗ File / CSV demo failed: {error_code}")
+
+# %% [markdown]
 # ## Cleanup
 #
-# Delete the test object we created, and the temporary bucket if the notebook
-# created one in step 2. A bucket named in `S3_BUCKET` is never deleted.
+# Delete the test objects we created (steps 3 and 8), and the temporary bucket if
+# the notebook created one in step 2. A bucket named in `S3_BUCKET` is never deleted.
 
 # %%
 print_section("Cleanup")
@@ -468,7 +510,7 @@ if "test_key" in globals():
             s3_client.head_object(Bucket=S3_BUCKET, Key=test_key)
             print("⚠️  Object still exists (eventual consistency?)")
         except ClientError as e:
-            if safe_get(e.response, "Error", "Code") == "404":
+            if safe_get(e.response, "Error", "Code") in ("404", "NoSuchKey"):
                 print("✓ Deletion verified")
             else:
                 error_code = safe_get(e.response, "Error", "Code", default="UNKNOWN")
@@ -483,6 +525,15 @@ if "test_key" in globals():
         print("  You may need to delete the object manually")
 else:
     print("No test object was uploaded")
+
+# The objects from step 8 (absent if that step did not run)
+for _key in (globals().get("file_key"), globals().get("csv_key")):
+    if _key:
+        try:
+            s3_client.delete_object(Bucket=S3_BUCKET, Key=_key)
+            print(f"✓ Deleted: {_key}")
+        except ClientError as e:
+            print(f"✗ Could not delete {_key}: {safe_get(e.response, 'Error', 'Code', default='UNKNOWN')}")
 
 if TEMP_BUCKET:
     try:

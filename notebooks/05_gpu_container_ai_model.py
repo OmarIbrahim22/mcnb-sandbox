@@ -8,9 +8,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.5
 #   kernelspec:
-#     display_name: Python 3 (ipykernel)
+#     display_name: Python 3.11 (mcnb)
 #     language: python
-#     name: python3
+#     name: mcnb
 # ---
 
 # %% [markdown]
@@ -85,7 +85,7 @@
 # ```
 #
 # Run once from the repo root, from a terminal (not from inside a notebook cell),
-# then restart the kernel. Both are optional: steps that need a missing package are
+# then restart the kernel. On MetaCentrum OnDemand, plain `pip install` does not work: use the one-time setup from the README (How to Use, On MetaCentrum OnDemand) and the kernel "Python 3.11 (mcnb)". Both are optional: steps that need a missing package are
 # skipped with this hint.
 
 # %% [markdown]
@@ -337,6 +337,10 @@ else:
     try:
         OLLAMA_HOST = f"127.0.0.1:{free_port()}"
         OLLAMA_ENV = dict(os.environ, OLLAMA_HOST=OLLAMA_HOST)
+        if "OLLAMA_MODELS" not in os.environ and os.environ.get("SCRATCHDIR"):
+            # MetaCentrum: keep the models out of the home quota
+            OLLAMA_ENV["OLLAMA_MODELS"] = os.path.join(os.environ["SCRATCHDIR"], "ollama_models")
+        print(f"Models folder: {OLLAMA_ENV.get('OLLAMA_MODELS', '~/.ollama/models')}")
         OLLAMA_LOG = os.path.join(tempfile.gettempdir(), f"mcnb_ollama_{os.getpid()}.log")
 
         print(f"Running: {OLLAMA_BIN} serve  (OLLAMA_HOST={OLLAMA_HOST})")
@@ -376,8 +380,12 @@ else:
 # %% [markdown]
 # ### 4. Download a Small Model
 #
-# The first run downloads the model (about 1 GB for the default) to
-# `~/.ollama/models`; later runs reuse it.
+# The first run downloads the model (about 1 GB for the default). On MetaCentrum
+# it goes to `$SCRATCHDIR/ollama_models`, so it does not use up your home quota;
+# scratch is deleted when the session ends, so each new session downloads it
+# again (request at least 2 GB of scratch). Elsewhere it goes to
+# `~/.ollama/models` and later runs reuse it. Set `OLLAMA_MODELS` to choose
+# another folder.
 
 # %%
 print_section("Downloading the Model")
@@ -616,8 +624,9 @@ print("=" * 60)
 # %% [markdown]
 # ## Cleanup
 #
-# Stops the Ollama server this notebook started and removes its log. The
-# downloaded model stays in `~/.ollama/models` for the next run; delete it with
+# Stops the Ollama server this notebook started and removes its log. On
+# MetaCentrum the downloaded model is in scratch and disappears with the session.
+# Elsewhere it stays in `~/.ollama/models` for the next run; delete it with
 # `~/ollama/bin/ollama rm <model>` (while a server runs) or remove that folder.
 
 # %%
