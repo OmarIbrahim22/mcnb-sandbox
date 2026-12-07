@@ -1,0 +1,36 @@
+# One fixed environment for the notebooks: e-INFRA CZ JupyterHub (Custom Image),
+# MetaCentrum OnDemand (custom Singularity image), PBS jobs and local Docker/Apptainer.
+#
+# The image holds the libraries, not the mcnb package itself: each notebook loads
+# mcnb from the src/ folder of the repository it sits in, together with that
+# repository's env file. Mount or clone the repository you want to test.
+
+# Python 3.13, JupyterLab, R with IRkernel and tidyverse (Jupyter Docker Stacks)
+FROM quay.io/jupyter/r-notebook:2026-11-30
+
+# Ollama for notebook 05 (program only; models download when you use them)
+USER root
+ARG OLLAMA_VERSION=0.40.20
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl zstd \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL "https://github.com/ollama/ollama/releases/download/v${OLLAMA_VERSION}/ollama-linux-amd64.tar.zst" \
+    | tar --zstd -x -C /usr/local
+USER ${NB_UID}
+
+# Same JupyterHub line as hub.cloud.e-infra.cz (5.5.5; conda-forge has up to 5.5.2)
+RUN mamba install --yes 'jupyterhub-singleuser=5.5.2' \
+ && mamba clean --all -f -y \
+ && fix-permissions "${CONDA_DIR}"
+
+# The repository's libraries, at the versions in requirements-lock.txt
+COPY --chown=${NB_UID}:${NB_GID} pyproject.toml requirements-lock.txt /opt/mcnb/
+COPY --chown=${NB_UID}:${NB_GID} src /opt/mcnb/src
+RUN pip install --no-cache-dir -c /opt/mcnb/requirements-lock.txt \
+        "/opt/mcnb[all,jupyterai]" "jupyterlab>=4.5" \
+ && pip uninstall -y mcnb \
+ && rm -rf /opt/mcnb/build /opt/mcnb/src/*.egg-info \
+ && fix-permissions "${CONDA_DIR}"
+
+# A copy of the repository (notebooks, env.example); your home stays yours
+COPY --chown=${NB_UID}:${NB_GID} . /opt/mcnb
