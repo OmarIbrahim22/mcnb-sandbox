@@ -18,7 +18,7 @@
 #
 # ## Goal
 #
-# Demonstrate authentication and basic operations with OpenStack API using application credentials. This notebook shows how to connect to OpenStack, list compute resources (flavors, images), and understand the platform capabilities.
+# Demonstrate authentication and basic operations with OpenStack API using application credentials. This notebook shows how to connect to OpenStack, list compute resources (flavors, images), check how much of the project quota is in use, and understand the platform capabilities. An optional last step creates a small VM and deletes it again.
 #
 # **Runtime**: ~2-3 minutes
 #
@@ -30,7 +30,8 @@
 # - How to authenticate with OpenStack using application credentials
 # - How to list available compute flavors (VM sizes)
 # - How to list available images (OS templates)
-# - How to check compute quotas
+# - How to check compute quotas and current usage
+# - (Optional) The life of a VM: create, wait for `ACTIVE`, delete
 # - How to handle common OpenStack API errors
 # - Best practices for safe API exploration
 
@@ -77,29 +78,21 @@
 
 # %% [markdown]
 # ## Setup
-
-# %% [markdown]
-# ### Locate `mcnb`
 #
-# Adds the repo's `src/` to the path if `mcnb` isn't already installed —
-# no install, no restart.
+# Run this cell once. It finds the helper code of this repository, checks that the needed packages are installed, and reads your OpenStack application credential from the `env` file. If something is missing, it tells you what to do.
 
 # %%
 import importlib.util as _importlib_util
+import sys as _sys
 from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Walk up from CWD searching for pyproject.toml or .git marker."""
-    start = _Path().resolve()
-    for candidate in [start] + list(start.parents):
-        if (candidate / "pyproject.toml").exists() or (candidate / ".git").exists():
-            return candidate
-    return None
-
 if _importlib_util.find_spec("mcnb") is None:
-    # Not installed — try adding the repo's src/ to sys.path (no install, no restart).
-    import sys as _sys
-    _repo_root = _find_repo_root()
+    # Not installed: add the repo's src/ to sys.path (no install, no restart).
+    _start = _Path().resolve()
+    _repo_root = next(
+        (p for p in [_start, *_start.parents] if (p / "pyproject.toml").exists() or (p / ".git").exists()),
+        None,
+    )
     for _p in ([_repo_root / "src"] if _repo_root else []) + [_Path("src"), _Path("../src")]:
         if (_p / "mcnb").exists():
             _sys.path.insert(0, str(_p.resolve()))
@@ -117,67 +110,35 @@ if _importlib_util.find_spec("mcnb") is None:
 else:
     print("✓ mcnb installed")
 
-# %% [markdown]
-# ### Dependency Check
-#
-# This only *checks* that dependencies are importable — it never installs
-# anything on its own. If something is missing, it tells you the exact
-# command to run yourself in a terminal.
-
-# %%
 from mcnb.util import require_deps
 
 require_deps({"python-dotenv": "dotenv", "openstacksdk": "openstack"}, extra="openstack")
 print("✓ Dependencies available")
 
-try:
-    from IPython import get_ipython as _get_ipython
-    _ip = _get_ipython()
-    if _ip is not None:
-        _ip.run_line_magic("load_ext", "autoreload")
-        _ip.run_line_magic("autoreload", "2")
-        print("✓ autoreload enabled")
-except Exception:
-    pass
+from IPython import get_ipython as _get_ipython
+
+_ip = _get_ipython()
+if _ip is not None:
+    _ip.run_line_magic("load_ext", "autoreload")
+    _ip.run_line_magic("autoreload", "2")
+
+import openstack
+from openstack.exceptions import OpenStackCloudException
 
 from mcnb.env import need, optional, mask
 from mcnb.util import print_section, fmt_error
 print("✓ mcnb imported")
 
-import openstack
-from openstack.exceptions import OpenStackCloudException
-print("✓ openstacksdk imported")
+# Your OpenStack application credential from the env file
+OS_AUTH_URL = need("OS_AUTH_URL")
+OS_APPLICATION_CREDENTIAL_ID = need("OS_APPLICATION_CREDENTIAL_ID")
+OS_APPLICATION_CREDENTIAL_SECRET = need("OS_APPLICATION_CREDENTIAL_SECRET")
+OS_REGION_NAME = optional("OS_REGION_NAME", "Brno1")
+
+print(f"✓ OpenStack credential found ({mask(OS_APPLICATION_CREDENTIAL_ID)}): {OS_AUTH_URL}, region: {OS_REGION_NAME}")
 
 # %% [markdown]
-# ### Validate Environment Variables
-
-# %%
-print_section("Validating Credentials")
-
-try:
-    OS_AUTH_URL = need("OS_AUTH_URL")
-    OS_APPLICATION_CREDENTIAL_ID = need("OS_APPLICATION_CREDENTIAL_ID")
-    OS_APPLICATION_CREDENTIAL_SECRET = need("OS_APPLICATION_CREDENTIAL_SECRET")
-    OS_REGION_NAME = optional("OS_REGION_NAME", "Brno1")
-    
-    print("✓ All required environment variables found")
-    print(f"\nAuth URL: {OS_AUTH_URL}")
-    print(f"Credential ID: {mask(OS_APPLICATION_CREDENTIAL_ID)}")
-    print(f"Credential Secret: {mask(OS_APPLICATION_CREDENTIAL_SECRET)}")
-    print(f"Region: {OS_REGION_NAME}")
-    
-except RuntimeError as e:
-    print(f"✗ Missing environment variable: {e}")
-    print("\nPlease configure your .env file with:")
-    print("  OS_AUTH_URL=https://identity.brno.openstack.cloud.e-infra.cz/v3")
-    print("  OS_APPLICATION_CREDENTIAL_ID=your_id")
-    print("  OS_APPLICATION_CREDENTIAL_SECRET=your_secret")
-    print("  OS_REGION_NAME=Brno1")
-    print("\nSee: https://docs.platforms.cloud.e-infra.cz/")
-    raise
-
-# %% [markdown]
-# ### Create OpenStack Connection
+# ## Connect to OpenStack
 
 # %%
 print_section("Creating OpenStack Connection")
@@ -304,6 +265,8 @@ except Exception as e:
 
 # %% [markdown]
 # ### 4. Check Compute Quotas
+#
+# The quota is the limit of your project. `usage=True` also returns how much of it is in use now, so you can see what is still free.
 
 # %%
 print_section("Checking Compute Quotas")
@@ -313,8 +276,8 @@ try:
     # Get current project ID
     project_id = conn.current_project_id
     
-    # Get compute quotas
-    quotas = conn.get_compute_quotas(project_id)
+    # Get compute quotas, with current usage
+    quotas = conn.compute.get_quota_set(project_id, usage=True)
     
     if quotas:
         QUOTA_OK = True
@@ -326,14 +289,16 @@ try:
             ("RAM (MB)", "ram"),
         ]
         
-        print(f"{'Resource':<20} {'Limit':>10}")
-        print("-" * 32)
+        print(f"{'Resource':<20} {'In use':>10} {'Limit':>10} {'Free':>10}")
+        print("-" * 54)
         
         for label, key in important_quotas:
-            value = getattr(quotas, key, "N/A")
-            if value == -1:
-                value = "Unlimited"
-            print(f"{label:<20} {str(value):>10}")
+            limit = getattr(quotas, key)
+            used = quotas.usage.get(key, 0)
+            if limit == -1:  # -1 means no limit
+                print(f"{label:<20} {used:>10} {'Unlimited':>10} {'Unlimited':>10}")
+            else:
+                print(f"{label:<20} {used:>10} {limit:>10} {limit - used:>10}")
     else:
         print("⚠️  No quota information available")
         
@@ -406,16 +371,64 @@ except Exception as e:
     print(fmt_error(e, label="network info — unexpected error"))
 
 # %% [markdown]
+# ### 7. Optional: VM Lifecycle (off by default)
+#
+# Everything above only reads. This step shows the full life of a virtual machine: create a small VM, wait until it is `ACTIVE`, delete it again. It uses your project's quota while it runs (about 1-2 minutes), so it is off by default.
+#
+# To run it, set `RUN_VM_DEMO = True`. The image, flavor and network names are those of Brno G2 (see the lists in steps 2, 3 and 6); on another site, change them. The VM gets no public IP and no SSH key, as it is deleted right away. The `finally` block deletes it even if creating it fails or you interrupt the cell.
+
+# %%
+print_section("Optional: VM Lifecycle")
+
+RUN_VM_DEMO = False  # set to True to create a small VM and delete it again
+
+VM_NAME = "mcnb-demo-vm"
+VM_IMAGE = "ubuntu-noble-x86_64"
+VM_FLAVOR = "e1.1core-2ram"  # smallest flavor: 1 VCPU, 2 GB RAM
+VM_NETWORK = "internal-ipv4-general-private"
+
+if not RUN_VM_DEMO:
+    print("Skipped: RUN_VM_DEMO = False (the notebook stays read-only)")
+else:
+    try:
+        print(f"Creating VM '{VM_NAME}' ({VM_FLAVOR}, {VM_IMAGE}) and waiting for ACTIVE ...")
+        server = conn.create_server(
+            VM_NAME,
+            image=VM_IMAGE,
+            flavor=VM_FLAVOR,
+            network=VM_NETWORK,
+            auto_ip=False,  # no public (floating) IP
+            wait=True,
+            timeout=600,
+        )
+        print(f"✓ VM is {server.status} (ID: {server.id})")
+    except OpenStackCloudException as e:
+        print(fmt_error(e, label="create VM"))
+    finally:
+        # Runs even after an error or an interrupt, so no VM is left running
+        print(f"Deleting VM '{VM_NAME}' ...")
+        if conn.delete_server(VM_NAME, wait=True):
+            print("✓ VM deleted")
+        else:
+            print("✓ No VM to delete")
+
+# %% [markdown]
 # ## Cleanup
 #
-# This notebook only performs read operations, so no cleanup is needed.
+# With `RUN_VM_DEMO = False` (the default) this notebook only reads, so there is nothing to clean up. If you ran the VM demo, this cell checks that its VM is gone and deletes it if it is still there.
 #
-# **Important**: If you were to create resources (servers, volumes, etc.), you should always clean them up to avoid charges or quota exhaustion.
+# **Important**: If you create resources (servers, volumes, etc.) yourself, always clean them up to avoid charges or quota exhaustion.
 
 # %%
 print_section("Cleanup")
 
-print("✓ No cleanup needed - this notebook only performed read operations")
+if globals().get("RUN_VM_DEMO"):  # only if the VM demo ran
+    if conn.delete_server(VM_NAME, wait=True):
+        print(f"✓ Leftover VM '{VM_NAME}' deleted")
+    else:
+        print(f"✓ No VM '{VM_NAME}' left")
+else:
+    print("✓ No cleanup needed - this notebook only performed read operations")
 print("\n⚠️  If you create resources in the future, remember to:")
 print("  1. Delete all servers/instances")
 print("  2. Delete volumes")

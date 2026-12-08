@@ -90,29 +90,23 @@
 
 # %% [markdown]
 # ## Setup
-
-# %% [markdown]
-# ### Locate `mcnb`
 #
-# Adds the repo's `src/` to the path if `mcnb` isn't already installed —
-# no install, no restart.
+# Run this cell once. It finds the helper code of this repository, checks that the needed packages are installed, and reads the settings for the local model from the `env` file (all of them optional). If something is missing, it tells you what to do.
+#
+# PyTorch and `openai` are optional: the steps that need them are skipped with an install hint.
 
 # %%
 import importlib.util as _importlib_util
+import sys as _sys
 from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Walk up from CWD searching for pyproject.toml or .git marker."""
-    start = _Path().resolve()
-    for candidate in [start] + list(start.parents):
-        if (candidate / "pyproject.toml").exists() or (candidate / ".git").exists():
-            return candidate
-    return None
-
 if _importlib_util.find_spec("mcnb") is None:
-    # Not installed — try adding the repo's src/ to sys.path (no install, no restart).
-    import sys as _sys
-    _repo_root = _find_repo_root()
+    # Not installed: add the repo's src/ to sys.path (no install, no restart).
+    _start = _Path().resolve()
+    _repo_root = next(
+        (p for p in [_start, *_start.parents] if (p / "pyproject.toml").exists() or (p / ".git").exists()),
+        None,
+    )
     for _p in ([_repo_root / "src"] if _repo_root else []) + [_Path("src"), _Path("../src")]:
         if (_p / "mcnb").exists():
             _sys.path.insert(0, str(_p.resolve()))
@@ -130,36 +124,18 @@ if _importlib_util.find_spec("mcnb") is None:
 else:
     print("✓ mcnb installed")
 
-
-# %% [markdown]
-# ### Dependency Check
-#
-# This only *checks* that dependencies are importable — it never installs
-# anything on its own. If something is missing, it tells you the exact
-# command to run yourself in a terminal. PyTorch and `openai` are optional
-# here: the steps that need them are skipped with an install hint.
-
-# %%
 from mcnb.util import require_deps
 
 require_deps({"python-dotenv": "dotenv"})
 print("✓ Dependencies available")
 
-try:
-    from IPython import get_ipython as _get_ipython
-    _ip = _get_ipython()
-    if _ip is not None:
-        _ip.run_line_magic("load_ext", "autoreload")
-        _ip.run_line_magic("autoreload", "2")
-        print("✓ autoreload enabled")
-except Exception:
-    pass
+from IPython import get_ipython as _get_ipython
 
-from mcnb.env import optional
-from mcnb.util import print_section, check_gpu_available, run, fmt_error
-print("✓ mcnb imported")
+_ip = _get_ipython()
+if _ip is not None:
+    _ip.run_line_magic("load_ext", "autoreload")
+    _ip.run_line_magic("autoreload", "2")
 
-import importlib.util
 import os
 import shutil
 import socket
@@ -168,16 +144,15 @@ import tempfile
 import time
 import urllib.request
 
-HAS_TORCH = importlib.util.find_spec("torch") is not None
-HAS_OPENAI = importlib.util.find_spec("openai") is not None
+from mcnb.env import optional
+from mcnb.util import print_section, check_gpu_available, run, fmt_error
+print("✓ mcnb imported")
+
+# Optional packages: the steps that need them are skipped with an install hint
+HAS_TORCH = _importlib_util.find_spec("torch") is not None
+HAS_OPENAI = _importlib_util.find_spec("openai") is not None
 print(f"PyTorch installed: {'yes' if HAS_TORCH else 'no (step 2 will be skipped)'}")
 print(f"openai installed:  {'yes' if HAS_OPENAI else 'no (step 5 will be skipped)'}")
-
-# %% [markdown]
-# ### Load Configuration
-
-# %%
-print_section("Loading Configuration")
 
 # Which model to run locally. Small models load in seconds and fit on any
 # MetaCentrum GPU; see https://ollama.com/library for others.
@@ -332,7 +307,7 @@ elif OLLAMA_BIN is None:
     print("  curl -fL -o ~/ollama.tar.zst https://ollama.com/download/ollama-linux-amd64.tar.zst")
     print("  python3 -m pyzstd -d ~/ollama.tar.zst --tar-output-dir ~/ollama")
     print("  rm ~/ollama.tar.zst")
-    print("then re-run the Load Configuration cell and this one.")
+    print("then re-run the Setup cell and this one.")
 else:
     try:
         OLLAMA_HOST = f"127.0.0.1:{free_port()}"

@@ -53,27 +53,20 @@
 # %% [markdown]
 # ## Setup
 #
-# ### Locate `mcnb`
-#
-# Adds the repo's `src/` to the path if `mcnb` isn't already installed —
-# no install, no restart.
+# Run this cell once. It finds the helper code of this repository, checks that the needed packages are installed. If something is missing, it tells you what to do.
 
 # %%
-import sys
 import importlib.util as _importlib_util
+import sys
 from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Walk up from CWD searching for pyproject.toml or .git marker."""
-    start = _Path().resolve()
-    for candidate in [start] + list(start.parents):
-        if (candidate / "pyproject.toml").exists() or (candidate / ".git").exists():
-            return candidate
-    return None
-
 if _importlib_util.find_spec("mcnb") is None:
-    # Not installed — try adding the repo's src/ to sys.path (no install, no restart).
-    _repo_root = _find_repo_root()
+    # Not installed: add the repo's src/ to sys.path (no install, no restart).
+    _start = _Path().resolve()
+    _repo_root = next(
+        (p for p in [_start, *_start.parents] if (p / "pyproject.toml").exists() or (p / ".git").exists()),
+        None,
+    )
     for _p in ([_repo_root / "src"] if _repo_root else []) + [_Path("src"), _Path("../src")]:
         if (_p / "mcnb").exists():
             sys.path.insert(0, str(_p.resolve()))
@@ -91,32 +84,17 @@ if _importlib_util.find_spec("mcnb") is None:
 else:
     print("✓ mcnb installed")
 
-# %% [markdown]
-# ### Dependency Check
-#
-# This only *checks* that `python-dotenv` is importable — it never installs
-# anything on its own. If something is missing, it tells you the exact
-# command to run yourself in a terminal.
-
-# %%
 from mcnb.util import require_deps
 
 require_deps({"python-dotenv": "dotenv"})
-print("✓ All core dependencies available")
+print("✓ Dependencies available")
 
-# %% [markdown]
-# Import the rest of the shared utilities from the `mcnb` package:
+from IPython import get_ipython as _get_ipython
 
-# %%
-try:
-    from IPython import get_ipython as _get_ipython
-    _ip = _get_ipython()
-    if _ip is not None:
-        _ip.run_line_magic("load_ext", "autoreload")
-        _ip.run_line_magic("autoreload", "2")
-        print("✓ autoreload enabled")
-except Exception:
-    pass
+_ip = _get_ipython()
+if _ip is not None:
+    _ip.run_line_magic("load_ext", "autoreload")
+    _ip.run_line_magic("autoreload", "2")
 
 from mcnb.util import (
     detect_environment,

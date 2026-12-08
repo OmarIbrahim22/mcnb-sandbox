@@ -79,29 +79,23 @@
 
 # %% [markdown]
 # ## Setup
-
-# %% [markdown]
-# ### Locate `mcnb`
 #
-# Adds the repo's `src/` to the path if `mcnb` isn't already installed —
-# no install, no restart.
+# Run this cell once. It finds the helper code of this repository, checks that the needed packages are installed, and reads your S3 credentials from the `env` file. If something is missing, it tells you what to do.
+#
+# Without `S3_BUCKET`, the notebook works in a temporary bucket of its own, which the Cleanup section deletes again.
 
 # %%
 import importlib.util as _importlib_util
+import sys as _sys
 from pathlib import Path as _Path
 
-def _find_repo_root():
-    """Walk up from CWD searching for pyproject.toml or .git marker."""
-    start = _Path().resolve()
-    for candidate in [start] + list(start.parents):
-        if (candidate / "pyproject.toml").exists() or (candidate / ".git").exists():
-            return candidate
-    return None
-
 if _importlib_util.find_spec("mcnb") is None:
-    # Not installed — try adding the repo's src/ to sys.path (no install, no restart).
-    import sys as _sys
-    _repo_root = _find_repo_root()
+    # Not installed: add the repo's src/ to sys.path (no install, no restart).
+    _start = _Path().resolve()
+    _repo_root = next(
+        (p for p in [_start, *_start.parents] if (p / "pyproject.toml").exists() or (p / ".git").exists()),
+        None,
+    )
     for _p in ([_repo_root / "src"] if _repo_root else []) + [_Path("src"), _Path("../src")]:
         if (_p / "mcnb").exists():
             _sys.path.insert(0, str(_p.resolve()))
@@ -119,78 +113,45 @@ if _importlib_util.find_spec("mcnb") is None:
 else:
     print("✓ mcnb installed")
 
-# %% [markdown]
-# ### Dependency Check
-#
-# This only *checks* that dependencies are importable — it never installs
-# anything on its own. If something is missing, it tells you the exact
-# command to run yourself in a terminal.
-
-# %%
 from mcnb.util import require_deps
 
 require_deps({"python-dotenv": "dotenv", "boto3": "boto3"}, extra="s3")
 print("✓ Dependencies available")
 
-try:
-    from IPython import get_ipython as _get_ipython
-    _ip = _get_ipython()
-    if _ip is not None:
-        _ip.run_line_magic("load_ext", "autoreload")
-        _ip.run_line_magic("autoreload", "2")
-        print("✓ autoreload enabled")
-except Exception:
-    pass
+from IPython import get_ipython as _get_ipython
+
+_ip = _get_ipython()
+if _ip is not None:
+    _ip.run_line_magic("load_ext", "autoreload")
+    _ip.run_line_magic("autoreload", "2")
+
+import uuid
+from datetime import datetime
+
+import boto3
+from botocore.exceptions import ClientError
 
 from mcnb.env import need, optional, mask
 from mcnb.util import print_section, fmt_error, safe_get
 print("✓ mcnb imported")
 
-import boto3
-from botocore.exceptions import ClientError
-from datetime import datetime
-import uuid
-print("✓ boto3 imported")
+# Your S3 credentials from the env file
+S3_ENDPOINT = need("S3_ENDPOINT")
+S3_ACCESS_KEY = need("S3_ACCESS_KEY")
+S3_SECRET_KEY = need("S3_SECRET_KEY")
+S3_BUCKET = optional("S3_BUCKET") or None
+
+# Without S3_BUCKET the notebook works in a temporary bucket of its own.
+# Bucket names are global per endpoint, so the name gets a random suffix.
+TEMP_BUCKET = S3_BUCKET is None
+if TEMP_BUCKET:
+    S3_BUCKET = f"mcnb-test-{datetime.now():%Y%m%dt%H%M%S}-{uuid.uuid4().hex[:6]}"
+
+print(f"✓ S3 credentials found ({mask(S3_ACCESS_KEY)}): {S3_ENDPOINT}")
+print(f"✓ Bucket: {S3_BUCKET}" + (" (temporary, S3_BUCKET not set)" if TEMP_BUCKET else ""))
 
 # %% [markdown]
-# ### Validate Environment Variables
-
-# %%
-print_section("Validating Credentials")
-
-try:
-    S3_ENDPOINT = need("S3_ENDPOINT")
-    S3_ACCESS_KEY = need("S3_ACCESS_KEY")
-    S3_SECRET_KEY = need("S3_SECRET_KEY")
-    S3_BUCKET = optional("S3_BUCKET") or None
-
-    # Without S3_BUCKET the notebook works in a temporary bucket of its own.
-    # Bucket names are global per endpoint, so the name gets a random suffix.
-    TEMP_BUCKET = S3_BUCKET is None
-    if TEMP_BUCKET:
-        S3_BUCKET = f"mcnb-test-{datetime.now():%Y%m%dt%H%M%S}-{uuid.uuid4().hex[:6]}"
-
-    print("✓ All required environment variables found")
-    print(f"\nEndpoint: {S3_ENDPOINT}")
-    print(f"Access Key: {mask(S3_ACCESS_KEY)}")
-    print(f"Secret Key: {mask(S3_SECRET_KEY)}")
-    if TEMP_BUCKET:
-        print(f"Bucket: {S3_BUCKET} (temporary, S3_BUCKET not set)")
-    else:
-        print(f"Bucket: {S3_BUCKET}")
-    
-except RuntimeError as e:
-    print(f"✗ Missing environment variable: {e}")
-    print("\nPlease configure your .env file with:")
-    print("  S3_ENDPOINT=https://s3.cl4.du.cesnet.cz")
-    print("  S3_ACCESS_KEY=your_access_key")
-    print("  S3_SECRET_KEY=your_secret_key")
-    print("  S3_BUCKET=your-bucket-name   # optional")
-    print("\nSee: https://docs.du.cesnet.cz/en/docs/object-storage-s3/s3-service")
-    raise
-
-# %% [markdown]
-# ### Create S3 Client
+# ## Connect to S3
 
 # %%
 print_section("Creating S3 Client")

@@ -152,9 +152,10 @@ print(f"✓ e-INFRA CZ key found ({mask(EINFRA_AI_TOKEN)}), model: {EINFRA_AI_MO
 #
 # ### Load the `%%ai` Commands
 #
-# When it loads, Jupyter AI may print that no `.env` file was found in the current folder. You can ignore that: the key was set in the Setup cell.
+# `%load_ext` adds the `%%ai` commands to this notebook. While loading, Jupyter AI prints two harmless notes in red: that no `.env` file was found (not needed, the Setup cell already set the key) and a warning about how one of its packages was built. `%%capture` on the first line hides them. Real errors still show.
 
 # %%
+# %%capture
 # %load_ext jupyter_ai_magic_commands
 
 # %% [markdown]
@@ -324,6 +325,7 @@ It returned: {result_above}
 # Jupyter AI records every error in the variable `Err`, by cell number. The next cell **fails on purpose**.
 
 # %% tags=["raises-exception"]
+# EXPECTED ERROR: this cell fails on purpose; the next cells explain and fix it.
 def average(values):
     return sum(values) / len(values)
 
@@ -331,6 +333,8 @@ def average(values):
 average([])
 
 # %% [markdown]
+# > ⚠️ **Expected error.** The red `ZeroDivisionError` above is on purpose. Nothing is broken: the next cells need this error to show how Jupyter AI explains and fixes it.
+#
 # `%ai fix` sends the most recent error to the model and asks for an explanation and a fix. It does not change your code.
 
 # %%
@@ -407,12 +411,27 @@ else:
 # %% [markdown]
 # ### 2. Connect Jupyternaut to e-INFRA CZ
 #
-# Open the chat settings and go to **Jupyternaut Settings**:
+# The chat does not see the key from the Setup cell: that copy lives only in the notebook's kernel, and the chat runs in the Jupyter server. The chat gets the key and the model from its own settings page.
 #
-# 1. Chat model: `openai/mini` (or another model from `EINFRA_AI_MODEL`)
-# 2. Model parameters: add `api_base` with the value `https://llm.ai.e-infra.cz/v1`
-# 3. API keys: `OPENAI_API_KEY` with your e-INFRA CZ key
-# 4. Save
+# Open **Jupyternaut settings**: click the settings button next to Jupyternaut in the chat, or open the Command Palette (`Ctrl+Shift+C`) and type `Jupyternaut settings`.
+#
+# **Your key**, under *Secrets and API keys* (click **Add secret** if the empty row is not there):
+#
+# 1. Secret name: `OPENAI_API_KEY`
+# 2. Secret value: your e-INFRA CZ key (the `EINFRA_AI_TOKEN` from your `env` file)
+# 3. Click the green check mark on the right
+#
+# **The model**, under *Custom models*:
+#
+# 1. Click **Add A Custom Model**
+# 2. Model name: `e-INFRA CZ` (any name; it appears in the chat's model list)
+# 3. Model ID (LiteLLM): `openai/mini` (or `openai/` followed by the model from `EINFRA_AI_MODEL`)
+# 4. Click **Add parameter**: Parameter `api_base`, Value `https://llm.ai.e-infra.cz/v1`
+# 5. Click **Save Custom Models**
+#
+# Back in the chat, choose **e-INFRA CZ** in the model list; your own models are at the top.
+#
+# Jupyter AI saves the key as plain text in a file named `.env` in the top folder of the file browser (hidden there, because the name starts with a dot). To remove the key, delete the secret on the same settings page.
 #
 # ![Jupyternaut settings with the e-INFRA CZ endpoint](img/08_chat_settings.png)
 
@@ -438,7 +457,7 @@ else:
 # %% [markdown]
 # ## Cleanup
 #
-# Nothing was created on the server. The cell below clears the conversation history and removes the key from this kernel's memory. The chat panel keeps its chats as `.chat` files; delete a file to delete that chat.
+# Nothing was created on the server. The cell below clears the conversation history and removes the key from this kernel's memory. The chat panel keeps its chats as `.chat` files; delete a file to delete that chat. The key for the chat stays in the `.env` file until you delete the secret in Jupyternaut settings.
 
 # %%
 print_section("Cleanup")
