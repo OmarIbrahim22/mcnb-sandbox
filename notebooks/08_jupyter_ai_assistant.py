@@ -158,6 +158,9 @@ print(f"✓ e-INFRA CZ key found ({mask(EINFRA_AI_TOKEN)}), model: {EINFRA_AI_MO
 # %%capture
 # %load_ext jupyter_ai_magic_commands
 
+# %%
+print("✓ Jupyter AI loaded: the %%ai commands are ready")
+
 # %% [markdown]
 # ### Give the Model a Short Name
 #
@@ -375,15 +378,18 @@ print("In one sentence, what is Python " + platform.python_version() + " on " + 
 # The same commands work with a model running on your own GPU through Ollama (notebook 05). Set `USE_OLLAMA = True` and `OLLAMA_HOST` to the address of a running Ollama server (for example `127.0.0.1:11434`), with the model already downloaded.
 
 # %%
-USE_OLLAMA = False
-OLLAMA_HOST = optional("OLLAMA_HOST", "127.0.0.1:11434")
-LOCAL_LLM_MODEL = optional("LOCAL_LLM_MODEL", "qwen2.5:1.5b")
-
-if USE_OLLAMA:
-    _ip.run_line_magic("ai", f"alias local ollama/{LOCAL_LLM_MODEL} --api-base http://{OLLAMA_HOST}")
-    display(_ip.run_cell_magic("ai", "local", "Explain in one sentence what a GPU is."))
-else:
-    print("Skipped: set USE_OLLAMA = True to use a local Ollama model")
+# Optional. Everything in this cell is commented out, so running it does nothing.
+# To use a local model: select the lines below, press Ctrl+/ to uncomment them,
+# set USE_OLLAMA = True, then run the cell.
+# USE_OLLAMA = False
+# OLLAMA_HOST = optional("OLLAMA_HOST", "127.0.0.1:11434")
+# LOCAL_LLM_MODEL = optional("LOCAL_LLM_MODEL", "qwen2.5:1.5b")
+#
+# if USE_OLLAMA:
+#     _ip.run_line_magic("ai", f"alias local ollama/{LOCAL_LLM_MODEL} --api-base http://{OLLAMA_HOST}")
+#     display(_ip.run_cell_magic("ai", "local", "Explain in one sentence what a GPU is."))
+# else:
+#     print("Skipped: set USE_OLLAMA = True to use a local Ollama model")
 
 # %% [markdown]
 # ## The Chat Panel with Jupyternaut

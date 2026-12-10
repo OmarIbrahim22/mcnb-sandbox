@@ -27,10 +27,18 @@ RUN mamba install --yes 'jupyterhub-singleuser=5.5.2' \
 COPY --chown=${NB_UID}:${NB_GID} pyproject.toml requirements-lock.txt /opt/mcnb/
 COPY --chown=${NB_UID}:${NB_GID} src /opt/mcnb/src
 RUN pip install --no-cache-dir -c /opt/mcnb/requirements-lock.txt \
-        "/opt/mcnb[all,jupyterai]" "jupyterlab>=4.5" \
+        "/opt/mcnb[all,jupyterai,matlab]" "jupyterlab>=4.5" \
  && pip uninstall -y mcnb \
  && rm -rf /opt/mcnb/build /opt/mcnb/src/*.egg-info \
  && fix-permissions "${CONDA_DIR}"
+
+# MATLAB for notebook 07 is not in the image: the kernel (jupyter-matlab-proxy) runs
+# the `matlab` it finds on PATH. On MetaCentrum (OnDemand, PBS jobs) that is the
+# shared install under /software, which is bound into the container and already
+# licensed; elsewhere the folder does not exist and this line changes nothing.
+ARG MATLAB_ROOT=/software/matlab-25.3
+ENV PATH="${PATH}:${MATLAB_ROOT}/bin" \
+    MWI_USE_EXISTING_LICENSE=True
 
 # A copy of the repository (notebooks, env.example); your home stays yours
 COPY --chown=${NB_UID}:${NB_GID} . /opt/mcnb

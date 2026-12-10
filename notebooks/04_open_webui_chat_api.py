@@ -280,6 +280,18 @@ except Exception as e:
     raise
 
 # %% [markdown]
+# **Choose another model (optional).** Put a name from the list above into `MODEL` and run this cell; the steps below then use it. Run it again with another name to switch. Leave `None` to keep the model chosen above.
+
+# %%
+MODEL = None  # e.g. "mini"
+
+if MODEL:
+    if MODEL not in model_ids:
+        print(f"⚠️  '{MODEL}' is not in the list above, trying it anyway")
+    DEFAULT_MODEL = MODEL
+print(f"✓ Model for the steps below: {DEFAULT_MODEL}")
+
+# %% [markdown]
 # ### 2. Simple Chat Completion
 
 # %%
