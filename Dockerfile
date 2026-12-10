@@ -16,6 +16,16 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && curl -fsSL "https://github.com/ollama/ollama/releases/download/v${OLLAMA_VERSION}/ollama-linux-amd64.tar.zst" \
     | tar --zstd -x -C /usr/local
+
+# System libraries that MATLAB needs (notebook 07), from MathWorks' list for this
+# Ubuntu version, pinned to one commit; MathWorks publishes an Ubuntu 26.04 list only
+# for R2026b, so that one is used. Xvfb is a virtual screen for MATLAB's figures.
+# MATLAB itself is not in the image (see the end of this file).
+ARG MATLAB_DEPS_URL=https://raw.githubusercontent.com/mathworks-ref-arch/container-images/dcffd650353bdc68e602bc676640644dc1d0eea1/matlab-deps/r2026b/ubuntu26.04/base-dependencies-amd64.txt
+RUN curl -fsSL "${MATLAB_DEPS_URL}" | grep -v '^\s*#' > /tmp/matlab-deps.txt \
+ && apt-get update \
+ && xargs -a /tmp/matlab-deps.txt apt-get install -y --no-install-recommends xvfb \
+ && rm -rf /var/lib/apt/lists/* /tmp/matlab-deps.txt
 USER ${NB_UID}
 
 # Same JupyterHub line as hub.cloud.e-infra.cz (5.5.5; conda-forge has up to 5.5.2)

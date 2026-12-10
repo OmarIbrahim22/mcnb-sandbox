@@ -417,7 +417,12 @@ else:
 #
 # With `RUN_VM_DEMO = False` (the default) this notebook only reads, so there is nothing to clean up. If you ran the VM demo, this cell checks that its VM is gone and deletes it if it is still there.
 #
-# **Important**: If you create resources (servers, volumes, etc.) yourself, always clean them up to avoid charges or quota exhaustion.
+# **Important**: If you create resources (servers, volumes, etc.) yourself, always clean them up to avoid charges or quota exhaustion. Remember to:
+#
+# 1. Delete all servers/instances
+# 2. Delete volumes
+# 3. Release floating IPs
+# 4. Delete security groups (if custom ones were created)
 
 # %%
 print_section("Cleanup")
@@ -429,11 +434,6 @@ if globals().get("RUN_VM_DEMO"):  # only if the VM demo ran
         print(f"✓ No VM '{VM_NAME}' left")
 else:
     print("✓ No cleanup needed - this notebook only performed read operations")
-print("\n⚠️  If you create resources in the future, remember to:")
-print("  1. Delete all servers/instances")
-print("  2. Delete volumes")
-print("  3. Release floating IPs")
-print("  4. Delete security groups (if custom ones were created)")
 
 # %% [markdown]
 # ## Troubleshooting

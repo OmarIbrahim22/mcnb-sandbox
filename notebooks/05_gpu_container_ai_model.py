@@ -151,7 +151,7 @@ print("✓ mcnb imported")
 # Optional packages: the steps that need them are skipped with an install hint
 HAS_TORCH = _importlib_util.find_spec("torch") is not None
 HAS_OPENAI = _importlib_util.find_spec("openai") is not None
-print(f"PyTorch installed: {'yes' if HAS_TORCH else 'no (step 2 will be skipped)'}")
+print(f"PyTorch installed: {'yes' if HAS_TORCH else 'no (optional install before step 2)'}")
 print(f"openai installed:  {'yes' if HAS_OPENAI else 'no (step 5 will be skipped)'}")
 
 # Which model to run locally. Small models load in seconds and fit on any
@@ -209,6 +209,43 @@ else:
     print("\nNo /dev/nvidia* devices found")
 
 # %% [markdown]
+# ### Optional: Install PyTorch
+#
+# Step 2 needs PyTorch, which the container image does not include, because with its CUDA libraries it adds several GB. To try step 2, set `INSTALL_TORCH = True` and run this cell; the download takes a few minutes and needs no kernel restart. On OnDemand and in PBS jobs, PyTorch goes to the job's scratch directory, which is fast but deleted when the job ends, so every new session downloads it again; elsewhere it goes to `~/.cache/mcnb-torch`, where later sessions find it. If PyTorch is already installed, the cell only says so.
+
+# %%
+INSTALL_TORCH = False
+TORCH_INDEX_URL = None  # for an older GPU or driver: "https://download.pytorch.org/whl/cu126"
+
+TORCH_DIR = (
+    _Path(os.environ["SCRATCHDIR"]) / "torch" if os.environ.get("SCRATCHDIR")
+    else _Path.home() / ".cache" / "mcnb-torch"
+)
+
+if not HAS_TORCH and (TORCH_DIR / "torch").is_dir():
+    _sys.path.append(str(TORCH_DIR))  # downloaded earlier
+    HAS_TORCH = True
+
+if HAS_TORCH:
+    print("✓ PyTorch is available")
+elif not INSTALL_TORCH:
+    print("Skipped: set INSTALL_TORCH = True to download PyTorch (several GB)")
+else:
+    print(f"Downloading PyTorch into {TORCH_DIR} (a few minutes) ...")
+    _cmd = [_sys.executable, "-m", "pip", "install", "--quiet", "--no-cache-dir",
+            "--target", str(TORCH_DIR), "torch"]
+    if TORCH_INDEX_URL:
+        _cmd += ["--index-url", TORCH_INDEX_URL]
+    _result = subprocess.run(_cmd, capture_output=True, text=True)
+    if _result.returncode == 0:
+        _sys.path.append(str(TORCH_DIR))
+        HAS_TORCH = True
+        print("✓ PyTorch installed")
+    else:
+        print("✗ The download failed:")
+        print(_result.stderr.strip()[-1500:])
+
+# %% [markdown]
 # ### 2. Use the GPU from Python (PyTorch)
 #
 # The same matrix multiplication runs on the CPU and on the GPU. The first GPU
@@ -221,9 +258,7 @@ TORCH_CUDA = False
 
 if not HAS_TORCH:
     print("⚠️  Skipping - PyTorch is not installed")
-    print("\nInstall it from a terminal (a few GB, includes the CUDA libraries):")
-    print("  pip install torch")
-    print("then restart the kernel.")
+    print("  Set INSTALL_TORCH = True in the cell above, run it, then run this cell again.")
 else:
     try:
         import torch
